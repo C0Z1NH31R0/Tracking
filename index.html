@@ -1,0 +1,55 @@
+<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A minha turma</title><meta name="theme-color" content="#1f4e46">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px system-ui,sans-serif;background:#eef3f1;color:#16211f}
+header{background:#1f4e46;color:#fff;padding:14px 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+h1{font-size:22px;margin:0;flex:1}button,input,.b{font:inherit;border:1px solid #9bb0aa;border-radius:8px;padding:10px 14px;background:#fff;color:#16211f}
+main{padding:16px}#resumo{margin:0 0 14px;font-weight:600}
+#lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.a{background:#fff;border-radius:12px;padding:12px;border-top:8px solid var(--c)}
+.a h2{font-size:19px;margin:0 0 8px;display:flex;justify-content:space-between}.a h2 button{border:0;padding:0 6px}
+.a button.p{width:100%;font-weight:600}.P{background:#cdebd3!important}.F{background:#f6c9c4!important}.A{background:#fbe7a8!important}
+.h{display:flex;gap:6px;margin-top:8px}.h button{flex:1;font-size:24px;padding:6px}.h .on{background:#1f4e46}
+small{display:block;margin-top:8px;color:#4c605b}form{display:flex;gap:8px;margin-bottom:14px}form input{flex:1;min-width:0}
+footer{padding:16px;display:flex;gap:10px;flex-wrap:wrap}
+</style></head><body>
+<header><h1>A minha turma</h1><input type="date" id="dia" aria-label="Dia"><button id="todos">Marcar todos presentes</button></header>
+<main><form id="novo"><input id="nome" placeholder="Nome do aluno" required><button>Adicionar aluno</button></form>
+<p id="resumo"></p><div id="lista"></div></main>
+<footer><button id="guardar">Guardar cópia de segurança</button><label class="b">Repor cópia<input type="file" id="repor" accept=".json" hidden></label><button id="demo">Experimentar com alunos fictícios</button></footer>
+<script>
+const $=id=>document.getElementById(id),K='turma-v1',cores=['#e4572e','#2e86ab','#8f5db7','#3b8c5a','#d99a00','#c2477f'];
+const est={'':'Marcar presença',P:'Presente',F:'Faltou',A:'Atrasado'},caras={bom:['😊','Bom'],medio:['😐','Razoável'],mau:['🙁','A melhorar']};
+let d={alunos:[],dias:{}};
+try{d=JSON.parse(localStorage.getItem(K))||d}catch(e){alert('Não foi possível ler os dados guardados.')}
+const hoje=new Date();$('dia').value=new Date(hoje-hoje.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const gravar=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){alert('Não foi possível guardar.')}};
+const reg=id=>((d.dias[$('dia').value]??={})[id]??={p:'',c:''});
+const el=(t,txt,cls)=>{const e=document.createElement(t);e.textContent=txt||'';if(cls)e.className=cls;return e};
+function ver(){
+ const L=$('lista'),dia=d.dias[$('dia').value]||{},n={P:0,F:0,A:0};L.textContent='';
+ d.alunos.forEach((a,i)=>{
+  const r=dia[a.id]||{p:'',c:''},c=el('div','','a'),t=el('h2'),x=el('button','✕'),p=el('button',est[r.p],'p '+r.p),h=el('div','','h');
+  if(r.p)n[r.p]++;c.style.setProperty('--c',cores[i%6]);
+  x.setAttribute('aria-label','Remover '+a.nome);
+  x.onclick=()=>{if(confirm('Remover '+a.nome+' e os seus registos?')){d.alunos=d.alunos.filter(q=>q!==a);Object.values(d.dias).forEach(q=>delete q[a.id]);gravar();ver()}};
+  t.append(el('span',a.nome),x);
+  p.onclick=()=>{const q=reg(a.id),o=['','P','F','A'];q.p=o[(o.indexOf(q.p)+1)%4];gravar();ver()};
+  for(const k in caras){const b=el('button',caras[k][0],r.c===k?'on':'');b.title=caras[k][1];b.setAttribute('aria-label',caras[k][1]);b.onclick=()=>{const q=reg(a.id);q.c=q.c===k?'':k;gravar();ver()};h.append(b)}
+  const tot=Object.values(d.dias).map(q=>q[a.id]||{});
+  c.append(t,p,h,el('small','Total de faltas: '+tot.filter(q=>q.p==='F').length+' | Dias 😊: '+tot.filter(q=>q.c==='bom').length));L.append(c)});
+ $('resumo').textContent=d.alunos.length?`${n.P} presentes, ${n.A} atrasados, ${n.F} faltas, ${d.alunos.length} alunos`:'Ainda não há alunos. Escreva o primeiro nome acima.';
+ $('demo').hidden=!!d.alunos.length}
+const juntar=nome=>d.alunos.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),nome});
+$('novo').onsubmit=e=>{e.preventDefault();const v=$('nome').value.trim();if(v){juntar(v);gravar();ver()}$('nome').value=''};
+$('dia').onchange=ver;
+$('todos').onclick=()=>{d.alunos.forEach(a=>{const q=reg(a.id);q.p=q.p||'P'});gravar();ver()};
+$('demo').onclick=()=>{['Aluno Exemplo 1','Aluno Exemplo 2','Aluno Exemplo 3','Aluno Exemplo 4'].forEach(juntar);gravar();ver()};
+$('guardar').onclick=()=>{const l=el('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));l.download='turma-copia-'+$('dia').value+'.json';l.click()};
+$('repor').onchange=async e=>{try{const n=JSON.parse(await e.target.files[0].text());if(!Array.isArray(n.alunos)||!n.dias)throw 0;if(confirm('Substituir os dados atuais pela cópia?')){d=n;gravar();ver()}}catch(x){alert('Este ficheiro não é uma cópia válida.')}e.target.value=''};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+navigator.storage?.persist?.();
+ver();
+</script></body></html>
